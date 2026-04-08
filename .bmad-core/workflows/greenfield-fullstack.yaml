@@ -1,0 +1,59 @@
+workflow:
+  id: greenfield-fullstack
+  name: "Greenfield Full-Stack Trading System"
+  description: |
+    신규 주식 자동매매 시스템 개발 워크플로우.
+    Analyst → PM → Architect → SM → Dev → QA 순으로 진행.
+
+  phases:
+    - id: planning
+      name: "기획 단계"
+      steps:
+        - agent: analyst
+          action: brainstorm
+          output: docs/project-brief.md
+        - agent: analyst
+          action: market-research
+          output: docs/market-research.md
+        - agent: pm
+          action: create-prd
+          input: docs/project-brief.md
+          output: docs/prd.md
+        - agent: architect
+          action: create-architecture
+          input: docs/prd.md
+          output: docs/architecture.md
+
+    - id: sharding
+      name: "문서 분할 단계"
+      steps:
+        - agent: pm
+          action: shard-prd
+          output: docs/epics/, docs/stories/
+        - agent: architect
+          action: shard-architecture
+          output: docs/architecture/
+
+    - id: development
+      name: "개발 사이클 (반복)"
+      loop: per-story
+      steps:
+        - agent: sm
+          action: draft-story
+          output: docs/stories/{story}.md
+        - agent: dev
+          action: develop-story
+          input: docs/stories/{story}.md
+        - agent: qa
+          action: review
+          output: docs/qa/gates/{story}.yml
+
+    - id: release
+      name: "릴리즈 단계"
+      steps:
+        - agent: qa
+          action: regression-test
+        - agent: dev
+          action: deploy-paper
+        - agent: pm
+          action: release-notes

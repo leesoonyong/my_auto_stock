@@ -1,0 +1,59 @@
+# BMAD-METHOD Core Configuration
+# Project: my_auto_stock - Korean Stock Auto-Trading System
+# Framework: BMAD-METHOD (Breakthrough Method of Agile AI-Driven Development)
+
+project:
+  name: my_auto_stock
+  description: "한국 주식 자동매매 시스템 (BMAD-METHOD 기반 설계)"
+  version: 0.1.0
+  language: python
+  market: KRX  # Korea Exchange (KOSPI/KOSDAQ)
+
+bmad:
+  version: 4.0
+  workflow: greenfield-fullstack
+
+  # 에이전트 활성화 설정
+  agents:
+    enabled:
+      - analyst       # 시장/요구사항 분석
+      - pm            # Product Manager - PRD 작성
+      - architect     # 시스템 아키텍처 설계
+      - sm            # Scrum Master - Story 작성
+      - dev           # 개발자 - 코드 구현
+      - qa            # 품질 검증
+
+  # 문서 위치
+  paths:
+    docs: docs/
+    prd: docs/prd.md
+    architecture: docs/architecture.md
+    stories: docs/stories/
+    epics: docs/epics/
+    qa: docs/qa/
+    src: src/
+    tests: tests/
+
+  # 개발 규칙
+  rules:
+    story_loading: sharded         # 스토리별 분할 로드
+    architecture_loading: sharded
+    always_load:
+      - docs/architecture/coding-standards.md
+      - docs/architecture/tech-stack.md
+      - docs/architecture/source-tree.md
+
+# 도메인 설정 (주식 자동매매)
+trading:
+  mode: paper        # paper | live
+  broker: kis        # 한국투자증권 OpenAPI
+  base_currency: KRW
+  timezone: Asia/Seoul
+  market_hours:
+    open: "09:00"
+    close: "15:30"
+  risk:
+    max_position_pct: 0.10        # 단일 종목 최대 10%
+    max_daily_loss_pct: 0.03      # 일 최대 손실 3%
+    stop_loss_pct: 0.05           # 손절 -5%
+    take_profit_pct: 0.10         # 익절 +10%
