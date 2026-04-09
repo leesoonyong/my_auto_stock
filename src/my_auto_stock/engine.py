@@ -50,7 +50,7 @@ class TradingEngine:
                 self.broker.set_quote(sym, price)
 
         # 2) 손절/익절
-        for symbol in self.risk.force_exit_signals(self.portfolio):
+        for symbol, reason in self.risk.force_exit_signals(self.portfolio):
             pos = self.portfolio.get(symbol)
             if pos:
                 order = Order(
@@ -65,7 +65,7 @@ class TradingEngine:
                 )
                 executed.append(filled)
                 self.notifier.send(
-                    "FORCE EXIT",
+                    f"FORCE EXIT ({reason})",
                     f"{symbol} {filled.filled_quantity}주 @ {filled.avg_fill_price}",
                 )
 

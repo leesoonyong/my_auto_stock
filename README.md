@@ -100,11 +100,103 @@ python -m my_auto_stock backtest --strategy rsi --days 200
 python -m my_auto_stock run --strategy sma_cross --symbols 005930 000660
 ```
 
+### 검색식 스캔
+
+```bash
+python -m my_auto_stock scan --symbols 005930 000660 035720 207940
+```
+
+### 텔레그램 모의투자 봇
+
+```bash
+export TELEGRAM_BOT_TOKEN="123456:abc..."
+export TELEGRAM_CHAT_ID="12345678"
+python -m my_auto_stock bot --symbols 005930 000660 035720
+```
+
 ### 테스트
 
 ```bash
 pytest
 ```
+
+---
+
+## 🤖 텔레그램 모의투자 봇 사용 흐름
+
+본 프로젝트의 핵심 시나리오는 다음과 같습니다 (모의투자 전용, 가상 시드 사용):
+
+```
+1. [검색식 매칭]  시스템이 5분마다 감시 종목을 스캔
+         ↓
+2. [알림]        📈 [상승 모멘텀] 005930 매칭 (현재가 72,500원)
+         ↓
+3. [사용자]      텔레그램에 "005930 70000 매수" 입력
+         ↓
+4. [매수]        ✅ 매수 체결: 005930 28주 @ 70,000
+                  ⛔ 자동 손절: 매수가 70,000 기준 -3%
+         ↓
+5. [자동 손절]    주가 67,900원 (-3%) 도달 시
+                  🛑 자동 STOP_LOSS: 005930 28주 @ 67,900
+                  실현손익: -58,800원
+```
+
+### 봇 명령어
+
+| 명령 | 예시 | 설명 |
+| --- | --- | --- |
+| `/buy` | `/buy 005930 70000 10` | 매수 (종목/가격/수량) |
+| 자연어 | `005930 70000 매수` | 위와 동일 |
+| `/sell` | `/sell 005930` | 보유 전량 매도 |
+| `/positions` | `/positions` | 보유 종목 조회 |
+| `/equity` | `/equity` | 총 자산 조회 |
+| `/scan` | `/scan` | 즉시 검색식 실행 |
+| `/help` | `/help` | 도움말 |
+
+### 안전장치
+
+| 규칙 | 기본값 | 조정 위치 |
+| --- | --- | --- |
+| **모의투자 강제** | paper 모드만 허용 | `config.py` |
+| **자동 손절** | 매수가 -3% | `RiskConfig.stop_loss_pct` |
+| **최대 보유 종목** | 5개 | `RiskConfig.max_positions` |
+| **단일 종목 비중** | 20% | `RiskConfig.max_position_pct` |
+| **chat_id 화이트리스트** | 등록된 사용자만 | `TelegramBot` |
+| **가상 시드** | 1,000만원 | `INITIAL_CASH` 환경변수 |
+
+---
+
+## 🔍 검색식(Screener) 커스터마이징
+
+`src/my_auto_stock/screener/conditions.py` 의 조건을 조합하여 나만의 검색식을 만들 수 있습니다.
+
+```python
+from my_auto_stock.screener import (
+    Screener, AndCondition,
+    PriceAboveSMA, VolumeSurge, RSIBetween, PriceChangePct,
+)
+
+my_screener = Screener(
+    name="거래량 터진 돌파 종목",
+    condition=(
+        PriceAboveSMA(period=20)
+        & VolumeSurge(period=20, multiplier=2.0)
+        & PriceChangePct(min_pct=0.03, max_pct=0.15)
+        & RSIBetween(period=14, min_rsi=40, max_rsi=75)
+    ),
+)
+
+results = my_screener.scan(symbol_bars)
+for r in results:
+    print(r.to_message())
+```
+
+제공되는 기본 조건:
+- `PriceAboveSMA(period)` — 현재가가 N일 이평선 위
+- `PriceChangePct(min_pct, max_pct)` — 전일 대비 변동률 범위
+- `VolumeSurge(period, multiplier)` — 거래량 급증
+- `RSIBetween(period, min_rsi, max_rsi)` — RSI 구간
+- `AndCondition`, `OrCondition` — 조합 (또는 `&`, `|` 연산자)
 
 ---
 
@@ -115,16 +207,18 @@ my_auto_stock/
 ├── .bmad-core/              # BMAD-METHOD 프레임워크
 ├── docs/                    # PRD / 아키텍처 / 스토리 / QA 게이트
 ├── src/my_auto_stock/
-│   ├── cli.py               # CLI 진입점
+│   ├── cli.py               # CLI 진입점 (info/run/backtest/scan/bot)
 │   ├── engine.py            # TradingEngine 오케스트레이터
-│   ├── config.py            # 설정 (env)
+│   ├── config.py            # 설정 (env) + TelegramConfig + RiskConfig
 │   ├── domain/              # Signal, Order, Position, Portfolio
 │   ├── data/                # MarketDataCollector
 │   ├── strategy/            # SMACross, RSI, BaseStrategy
-│   ├── risk/                # RiskManager
+│   ├── screener/            # 검색식 엔진 (Condition, Screener)
+│   ├── risk/                # RiskManager (손절/포지션 한도)
 │   ├── execution/           # BrokerClient, PaperBroker
 │   ├── backtest/            # BacktestEngine, metrics
-│   └── notify/              # Notifier
+│   ├── bot/                 # TelegramBot, TradingBot (모의투자)
+│   └── notify/              # Notifier, TelegramNotifier
 └── tests/                   # pytest 단위/통합 테스트
 ```
 
@@ -147,9 +241,10 @@ my_auto_stock/
 
 | 규칙 | 기본값 |
 | --- | --- |
-| 단일 종목 최대 비중 | 10% |
-| 일일 최대 손실 | -3% (도달 시 신규 매수 차단) |
-| 손절 | -5% |
+| 단일 종목 최대 비중 | 20% |
+| 동시 보유 종목 수 | **5개** |
+| 일일 최대 손실 | -5% (도달 시 신규 매수 차단) |
+| 손절 | **-3%** (매수가 기준, 자동 매도) |
 | 익절 | +10% |
 
 `src/my_auto_stock/config.py`의 `RiskConfig`에서 조정 가능합니다.

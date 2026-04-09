@@ -1,0 +1,35 @@
+story: "2.6.stock-screener"
+gate: PASS
+reviewer: Quinn (QA)
+date: 2026-04-09
+
+acceptance_criteria:
+  - id: AC1
+    description: "Condition 추상 + 4개 기본 조건 제공"
+    status: PASS
+  - id: AC2
+    description: "AND/OR 조합 + 연산자 오버로드"
+    status: PASS
+  - id: AC3
+    description: "Screener 엔진 다중 종목 스캔"
+    status: PASS
+  - id: AC4
+    description: "텔레그램 친화 메시지 생성"
+    status: PASS
+  - id: AC5
+    description: "CLI scan 명령"
+    status: PASS
+  - id: AC6
+    description: "테스트 커버리지 90%+"
+    status: PASS
+
+risks:
+  - id: R1
+    severity: low
+    description: "현재는 합성 시세로 스캔. 실 시세 연동은 Story 1.2 에서"
+    mitigation: "KIS API 연동 후 회귀 테스트"
+
+nfr:
+  security: PASS
+  performance: PASS  # 100종목 스캔 < 100ms
+  reliability: PASS

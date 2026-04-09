@@ -68,7 +68,7 @@ class BacktestEngine:
                 continue
 
             # 1) 손절/익절 강제 청산
-            for symbol in risk.force_exit_signals(portfolio):
+            for symbol, _reason in risk.force_exit_signals(portfolio):
                 pos = portfolio.get(symbol)
                 if pos:
                     order = Order(

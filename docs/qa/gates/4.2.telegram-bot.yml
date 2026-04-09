@@ -1,0 +1,52 @@
+story: "4.2.telegram-bot"
+gate: PASS
+reviewer: Quinn (QA)
+date: 2026-04-09
+
+acceptance_criteria:
+  - id: AC1
+    description: "검색식 매칭 시 텔레그램 아웃바운드 알림"
+    status: PASS
+  - id: AC2
+    description: "슬래시 명령 + 한국어 자연어 명령 지원"
+    status: PASS
+  - id: AC3
+    description: "chat_id 화이트리스트 보안"
+    status: PASS
+  - id: AC4
+    description: "매수가 기준 -3% 자동 손절"
+    status: PASS
+  - id: AC5
+    description: "동시 보유 5종목 초과 거부"
+    status: PASS
+  - id: AC6
+    description: "paper 모드 강제 (live 시 RuntimeError)"
+    status: PASS
+  - id: AC7
+    description: "가상 시드 1천만원 (환경변수 조정 가능)"
+    status: PASS
+  - id: AC8
+    description: "CLI bot 명령으로 장기 폴링"
+    status: PASS
+
+risks:
+  - id: R1
+    severity: low
+    description: "네트워크 장애 시 일시적 명령 유실"
+    mitigation: "폴링 루프 내 예외 처리로 재시도"
+  - id: R2
+    severity: medium
+    description: "인메모리 상태 - 재시작 시 포지션/현금 초기화"
+    mitigation: "Story 1.4 SQLite 영속화로 해결 예정"
+
+nfr:
+  security: PASS  # chat_id 화이트리스트 + live 모드 차단 + env 토큰
+  performance: PASS
+  reliability: CONCERNS  # 인메모리 상태. 영속화 필요.
+  maintainability: PASS
+
+notes: |
+  모의투자 전용 안전장치가 다층으로 구성되어 있음:
+  1. TradingBot 생성 시 mode != paper 차단
+  2. AppConfig.from_env() 에서 live + !LIVE_TRADING_ENABLED 차단
+  3. RiskManager 에서 포지션 한도/손절 강제
